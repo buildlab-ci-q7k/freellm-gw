@@ -31,6 +31,48 @@ export class NimProvider extends BaseProvider {
 
   readonly models: ModelObject[] = [
     {
+      id: "nim/nvidia/nemotron-3-super-120b-a12b",
+      object: "model",
+      created: 1700000000,
+      owned_by: "nvidia",
+      provider: "nim",
+    },
+    {
+      id: "nim/deepseek-ai/deepseek-v4-flash",
+      object: "model",
+      created: 1700000000,
+      owned_by: "deepseek-ai",
+      provider: "nim",
+    },
+    {
+      id: "nim/mistralai/mistral-large-3-675b-instruct-2512",
+      object: "model",
+      created: 1700000000,
+      owned_by: "mistralai",
+      provider: "nim",
+    },
+    {
+      id: "nim/google/gemma-4-31b-it",
+      object: "model",
+      created: 1700000000,
+      owned_by: "google",
+      provider: "nim",
+    },
+    {
+      id: "nim/meta/llama-4-maverick-17b-128e-instruct",
+      object: "model",
+      created: 1700000000,
+      owned_by: "meta",
+      provider: "nim",
+    },
+    {
+      id: "nim/mistralai/mistral-small-4-119b-2603",
+      object: "model",
+      created: 1700000000,
+      owned_by: "mistralai",
+      provider: "nim",
+    },
+    {
       id: "nim/nvidia/llama-3.3-nemotron-super-49b-v1.5",
       object: "model",
       created: 1700000000,
