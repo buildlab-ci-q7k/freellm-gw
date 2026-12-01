@@ -67,7 +67,7 @@ export class CloudflareProvider extends BaseProvider {
       provider: "cloudflare",
     },
     {
-      id: "cloudflare/@cf/mistral/mistral-small-3.1-24b-instruct",
+      id: "cloudflare/@cf/mistralai/mistral-small-3.1-24b-instruct",
       object: "model",
       created: 1700000000,
       owned_by: "mistral",

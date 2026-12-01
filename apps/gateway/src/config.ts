@@ -31,8 +31,8 @@ export const DEFAULT_MODELS: Record<string, string> = {
   gemini: "gemini-3.8-flash",
   mistral: "mistral-small-latest",
   cerebras: "gpt-oss-120b",
-  nim: "meta/llama-3.3-70b-instruct",
-  cloudflare: "@cf/mistral/mistral-small-3.1-24b-instruct",
+  nim: "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+  cloudflare: "@cf/mistralai/mistral-small-3.1-24b-instruct",
   github: "openai/gpt-4o-mini",
   ollama: "llama3",
 };

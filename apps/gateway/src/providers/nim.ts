@@ -31,6 +31,13 @@ export class NimProvider extends BaseProvider {
 
   readonly models: ModelObject[] = [
     {
+      id: "nim/nvidia/llama-3.3-nemotron-super-49b-v1.5",
+      object: "model",
+      created: 1700000000,
+      owned_by: "nvidia",
+      provider: "nim",
+    },
+    {
       id: "nim/meta/llama-3.3-70b-instruct",
       object: "model",
       created: 1700000000,
