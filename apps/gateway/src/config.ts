@@ -4,7 +4,6 @@ export const FAST_PRIORITY = [
   "cerebras",
   "cloudflare",
   "gemini",
-  "nim",
   "github",
   "mistral",
   "openrouter",
@@ -15,7 +14,6 @@ export const FAST_PRIORITY = [
 export const SMART_PRIORITY = [
   "gemini",
   "github",
-  "nim",
   "groq",
   "cloudflare",
   "mistral",

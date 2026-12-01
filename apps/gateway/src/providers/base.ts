@@ -140,15 +140,26 @@ export abstract class BaseProvider implements ProviderAdapter {
 
     const mapped = this.mapRequest(request);
 
-    const response = await fetch(`${this.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${picked.key}`,
-        ...this.extraHeaders(),
-      },
-      body: JSON.stringify(mapped),
-    });
+    // Fail fast when a provider hangs before sending response headers, so the
+    // router can fail over instead of waiting for the whole route timeout.
+    const headerTimeoutMs = Number.parseInt(process.env.PROVIDER_HEADER_TIMEOUT_MS ?? "12000", 10);
+    const controller = new AbortController();
+    const headerTimer = setTimeout(() => controller.abort(), headerTimeoutMs);
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${picked.key}`,
+          ...this.extraHeaders(),
+        },
+        body: JSON.stringify(mapped),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(headerTimer);
+    }
 
     // Remember which key produced this Response so onSuccess/onRateLimit
     // can attribute the result correctly under concurrency.
