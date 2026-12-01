@@ -1,0 +1,122 @@
+/*
+  FreeLLM Starlight theme — Warm Slate aesthetic.
+  Premium font stack (Geist + Geist Mono), desaturated emerald accent
+  (hsl 158 50% 46%), custom cubic-bezier motion, tinted shadows.
+
+  NOTE: Geist is loaded via <link> tags in index.astro <head> and Starlight
+  head config — NOT via @import here, because Vite processes @import after
+  initial render which causes a flash of system-font-style.
+*/
+
+:root {
+  /* Brand palette — desaturated emerald that matches the FreeLLM identity */
+  --sl-color-accent-low: hsl(158 50% 12%);
+  --sl-color-accent: hsl(158 50% 46%);
+  --sl-color-accent-high: hsl(158 50% 70%);
+
+  /* Custom motion curves — Apple's signature easing */
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+:root[data-theme="dark"] {
+  --sl-color-white: #e8eaf0;
+  --sl-color-gray-1: #d0d3de;
+  --sl-color-gray-2: #9ea2b5;
+  --sl-color-gray-3: #6b7089;
+  --sl-color-gray-4: #3f4460;
+  --sl-color-gray-5: #252838;
+  --sl-color-gray-6: #1a1d2a;
+  --sl-color-black: #0c0f16;
+
+  --sl-color-bg: #0c0f16;
+  --sl-color-bg-nav: #0c0f16;
+  --sl-color-bg-sidebar: #0c0f16;
+  --sl-color-bg-inline-code: hsl(158 50% 46% / 0.08);
+  --sl-color-text-accent: hsl(158 50% 55%);
+  --sl-color-text-invert: var(--sl-color-black);
+
+  --sl-color-hairline: hsl(158 50% 46% / 0.15);
+  --sl-color-hairline-light: hsl(158 50% 46% / 0.08);
+  --sl-color-hairline-shade: hsl(158 50% 46% / 0.2);
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: hsl(158 50% 90%);
+  --sl-color-accent: hsl(158 50% 38%);
+  --sl-color-accent-high: hsl(158 50% 25%);
+}
+
+/* Premium font stack: Geist for everything */
+:root {
+  --sl-font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sl-font-mono: "Geist Mono", ui-monospace, "SF Mono", Monaco, "Cascadia Code", "JetBrains Mono",
+    monospace;
+  --sl-font-system: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --sl-font-system-mono: "Geist Mono", ui-monospace, monospace;
+}
+
+/* Body uses Geist font + subtle grid + faint radial gradient for depth.
+   The !important is needed to override Starlight's body font reset. */
+html,
+body {
+  font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-image: linear-gradient(to right, hsl(225 15% 30% / 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(225 15% 30% / 0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Starlight content area override — force Geist on all docs content */
+.sl-markdown-content,
+.content,
+.sidebar-content,
+header.header,
+.right-sidebar {
+  font-family: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+}
+
+/* Code blocks use Geist Mono */
+code,
+pre,
+kbd,
+samp,
+.expressive-code {
+  font-family: "Geist Mono", ui-monospace, "SF Mono", monospace !important;
+}
+
+/* Inline code styling */
+:not(pre) > code {
+  color: var(--sl-color-text-accent);
+  background: var(--sl-color-bg-inline-code);
+  border: 1px solid hsl(158 50% 46% / 0.2);
+  border-radius: 4px;
+  padding: 0.125em 0.4em;
+  font-size: 0.88em;
+  font-weight: 500;
+}
+
+/* Heading polish — tighter tracking, premium weight */
+.content h1,
+.content h2,
+.content h3 {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-feature-settings: "ss01", "ss02", "cv11";
+}
+
+.content h1 {
+  letter-spacing: -0.035em;
+}
+
+/* Tabular numbers everywhere they appear */
+.content table,
+.content code,
+.content pre {
+  font-variant-numeric: tabular-nums;
+}

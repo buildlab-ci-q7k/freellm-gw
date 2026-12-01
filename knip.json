@@ -1,0 +1,11 @@
+{
+  "workspaces": {
+    "apps/gateway": {
+      "entry": ["src/server.ts"],
+      "project": ["src/**/*.ts"]
+    },
+    "apps/dashboard": {
+      "project": ["src/**/*.{ts,tsx}"]
+    }
+  }
+}

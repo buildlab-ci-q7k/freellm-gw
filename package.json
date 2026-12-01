@@ -1,0 +1,28 @@
+{
+  "name": "freellm",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev",
+    "build": "pnpm -r run build",
+    "typecheck": "pnpm -r run typecheck",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write ."
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "pnpm": {
+    "overrides": {
+      "vite@<6.4.2": "^6.4.2",
+      "yaml@<2.8.3": "^2.8.3",
+      "qs@<6.16.1": "^6.16.1",
+      "body-parser@<2.4.0": "^2.4.0",
+      "proxy-addr@<2.0.8": "^2.0.8"
+    }
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.9.4"
+  }
+}
