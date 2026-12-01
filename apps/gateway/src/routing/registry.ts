@@ -5,6 +5,7 @@ import { GeminiProvider } from "../providers/gemini.js";
 import { GitHubModelsProvider } from "../providers/github.js";
 import { GroqProvider } from "../providers/groq.js";
 import { MistralProvider } from "../providers/mistral.js";
+import { OpenRouterProvider } from "../providers/openrouter.js";
 import { NimProvider } from "../providers/nim.js";
 import { OllamaProvider } from "../providers/ollama.js";
 import type { ProviderAdapter } from "../providers/types.js";
@@ -35,6 +36,7 @@ export class ProviderRegistry {
       new NimProvider(),
       new CloudflareProvider(),
       new GitHubModelsProvider(),
+      new OpenRouterProvider(),
       new OllamaProvider(),
     ];
   }

@@ -7,6 +7,7 @@ export const FAST_PRIORITY = [
   "nim",
   "github",
   "mistral",
+  "openrouter",
   "ollama",
 ] as const;
 
@@ -19,6 +20,7 @@ export const SMART_PRIORITY = [
   "cloudflare",
   "mistral",
   "cerebras",
+  "openrouter",
   "ollama",
 ] as const;
 
@@ -34,6 +36,7 @@ export const DEFAULT_MODELS: Record<string, string> = {
   nim: "nvidia/llama-3.3-nemotron-super-49b-v1.5",
   cloudflare: "@cf/mistralai/mistral-small-3.1-24b-instruct",
   github: "openai/gpt-4o-mini",
+  openrouter: "openrouter/free",
   ollama: "llama3",
 };
 
@@ -64,6 +67,7 @@ export const PROVIDER_MAX_PROMPT_TOKENS: Record<string, number> = {
   cloudflare: 60000,
   gemini: 200000,
   mistral: 100000,
+  openrouter: 100000,
   nim: 60000,
   github: 6000,
   ollama: 100000,

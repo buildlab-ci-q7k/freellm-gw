@@ -64,6 +64,12 @@ export const PROVIDER_PRIVACY: Record<string, ProviderPrivacy> = {
     last_verified: "2026-04-09",
     note: "Mistral La Plateforme lets workspace admins opt out of training data use.",
   },
+  openrouter: {
+    policy: "configurable",
+    source_url: "https://openrouter.ai/privacy",
+    last_verified: "2026-12-01",
+    note: "Free models are served by third-party providers that may log or train on prompts.",
+  },
   cerebras: {
     policy: "no-training",
     source_url: "https://www.cerebras.net/privacy-policy/",

@@ -9,6 +9,7 @@ const PROVIDER_WINDOW_CONFIGS: Record<string, WindowConfig> = {
   groq: { windowMs: 60_000, maxRequests: 28 }, // ~30 RPM free per key
   gemini: { windowMs: 60_000, maxRequests: 13 }, // ~15 RPM free per key
   mistral: { windowMs: 60_000, maxRequests: 4 }, // ~5 RPM free per key
+  openrouter: { windowMs: 60_000, maxRequests: 18 }, // 20 RPM, 50 RPD free
   cerebras: { windowMs: 60_000, maxRequests: 28 }, // ~30 RPM free per key
   nim: { windowMs: 60_000, maxRequests: 38 }, // ~40 RPM free per key
   // Cloudflare has no published RPM; it rations by Neurons per day
