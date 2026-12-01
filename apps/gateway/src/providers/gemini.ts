@@ -73,6 +73,16 @@ export class GeminiProvider extends BaseProvider {
     return parseApiKeys(process.env.GEMINI_API_KEY);
   }
 
+  override async complete(request: ChatCompletionRequest): Promise<Response> {
+    const response = await super.complete(request);
+    // Google often returns 503 "high demand" for the flagship flash model.
+    // Retry once on the lite model before the router moves to another provider.
+    if (response.status === 503 && request.model.includes("gemini-3.8-flash")) {
+      return super.complete({ ...request, model: "gemini/gemini-3.5-flash-lite" });
+    }
+    return response;
+  }
+
   protected override mapRequest(request: ChatCompletionRequest): ChatCompletionRequest {
     const mapped = super.mapRequest(request);
 
@@ -106,13 +116,13 @@ export class GeminiProvider extends BaseProvider {
  * for unknown model ids as a conservative default that is accepted by
  * every current Gemini model.
  */
-export function defaultReasoningEffortFor(modelId: string): "none" | "low" | "medium" | "high" {
+export function defaultReasoningEffortFor(modelId: string): "none" | "low" | "medium" | "high" | undefined {
+  if (modelId.includes("flash-lite")) return undefined;
   // 2.5 Pro requires a non-zero thinking budget, so the smallest value
   // it will accept is "low". Falling below that returns 400.
   if (modelId.includes("2.5-pro")) return "low";
   // 2.5 Flash accepts "none" and returns the full requested output.
   if (modelId.includes("2.5-flash")) return "none";
-  if (modelId.includes("flash-lite")) return "none";
   // Any future reasoning model: "low" is the safe conservative choice
   // because every Gemini reasoning model accepts at least "low".
   return "low";
