@@ -42,11 +42,11 @@ imagesRouter.post("/generations", async (req, res) => {
       body: JSON.stringify({ prompt, steps: 6 }),
       signal: AbortSignal.timeout(60000),
     });
-    const j = (await r.json()) as { result?: { image?: string }; success?: boolean };
+    const j = (await r.json().catch(() => ({}))) as { result?: { image?: string }; success?: boolean; errors?: { message?: string }[] };
     const b64 = j?.result?.image;
     if (!r.ok || !b64) {
       used -= 1;
-      res.status(502).json({ error: { message: "Image provider failed", type: "upstream_error" } });
+      res.status(502).json({ error: { message: `Image provider failed (HTTP ${r.status}): ${String(j?.errors?.[0]?.message ?? "no detail").slice(0, 200)}`, type: "upstream_error" } });
       return;
     }
     res.json({ created: Math.floor(Date.now() / 1000), data: [{ b64_json: b64 }] });
