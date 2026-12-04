@@ -95,6 +95,12 @@ export const PROVIDER_PRIVACY: Record<string, ProviderPrivacy> = {
     last_verified: "2026-04-13",
     note: "GitHub Models responsible-use docs exclude prompts and completions from training.",
   },
+  llm7: {
+    policy: "free-tier-trains",
+    source_url: "https://llm7.io",
+    last_verified: "2026-12-04",
+    note: "LLM7 anonymous tier has no published no-training guarantee; treat prompts as logged.",
+  },
   ollama: {
     policy: "local",
     source_url: "https://github.com/ollama/ollama",

@@ -4,6 +4,7 @@ import { CloudflareProvider } from "../providers/cloudflare.js";
 import { GeminiProvider } from "../providers/gemini.js";
 import { GitHubModelsProvider } from "../providers/github.js";
 import { GroqProvider } from "../providers/groq.js";
+import { Llm7Provider } from "../providers/llm7.js";
 import { MistralProvider } from "../providers/mistral.js";
 import { OpenRouterProvider } from "../providers/openrouter.js";
 import { NimProvider } from "../providers/nim.js";
@@ -38,6 +39,7 @@ export class ProviderRegistry {
       new GitHubModelsProvider(),
       new OpenRouterProvider(),
       new OllamaProvider(),
+      new Llm7Provider(),
     ];
   }
 
@@ -84,6 +86,12 @@ export class ProviderRegistry {
     } else {
       // "free" — all available providers
       candidates = available;
+    }
+
+    // llm7 (anonymous, unpublished limits) is a last-resort fallback: only used when
+    // nothing else is available.
+    if (candidates.some((c) => c.id !== "llm7")) {
+      candidates = candidates.filter((c) => c.id !== "llm7");
     }
 
     if (candidates.length === 0) return undefined;

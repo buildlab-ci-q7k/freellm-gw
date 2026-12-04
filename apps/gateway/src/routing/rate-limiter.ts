@@ -24,6 +24,7 @@ const PROVIDER_WINDOW_CONFIGS: Record<string, WindowConfig> = {
   // cooldown. Heavy users should stack multiple PATs.
   github: { windowMs: 60_000, maxRequests: 14 },
   ollama: { windowMs: 60_000, maxRequests: 999 }, // local, effectively unlimited
+  llm7: { windowMs: 60_000, maxRequests: 5 }, // anonymous tier, unpublished limits; keep low
 };
 
 const FALLBACK_CONFIG: WindowConfig = { windowMs: 60_000, maxRequests: 10 };

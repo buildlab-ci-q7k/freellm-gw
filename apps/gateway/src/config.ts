@@ -8,6 +8,7 @@ export const FAST_PRIORITY = [
   "mistral",
   "openrouter",
   "ollama",
+  "llm7",
 ] as const;
 
 /** Provider IDs ordered by intelligence (most capable first). */
@@ -20,6 +21,7 @@ export const SMART_PRIORITY = [
   "cerebras",
   "openrouter",
   "ollama",
+  "llm7",
 ] as const;
 
 /** The set of meta-model names that trigger multi-provider routing. */
@@ -36,6 +38,7 @@ export const DEFAULT_MODELS: Record<string, string> = {
   github: "openai/gpt-4o-mini",
   openrouter: "openrouter/free",
   ollama: "llama3",
+  llm7: "mistral-Nemo-Instruct-2407",
 };
 
 /**
@@ -69,6 +72,7 @@ export const PROVIDER_MAX_PROMPT_TOKENS: Record<string, number> = {
   nim: 60000,
   github: 6000,
   ollama: 100000,
+  llm7: 8000,
 };
 
 /** Meta-model entries returned by GET /v1/models. */
