@@ -101,4 +101,36 @@ describe("POST /v1/images/generations fallback", () => {
     expect(res.status).toBe(400);
     expect(spy).not.toHaveBeenCalled();
   });
+
+  it("uses keyed Pollinations (gen.pollinations.ai) after Cloudflare 429 when POLLINATIONS_API_KEY is set", async () => {
+    process.env.POLLINATIONS_API_KEY = "sk_test";
+    const calls: { u: string; auth?: string }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
+      const u = String(url);
+      calls.push({ u, auth: (init?.headers as Record<string, string> | undefined)?.Authorization });
+      if (u.includes(CF_HOST)) return cf429();
+      return new Response(JSON.stringify({ data: [{ b64_json: "a2V5ZWQ=" }] }), { status: 200 });
+    }));
+    const res = await request(app()).post("/v1/images/generations").send({ prompt: "red circle", size: "512x512" });
+    delete process.env.POLLINATIONS_API_KEY;
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].b64_json).toBe("a2V5ZWQ=");
+    const k = calls.find((c) => c.u.includes("gen.pollinations.ai"));
+    expect(k?.auth).toBe("Bearer sk_test");
+    expect(calls.some((c) => c.u.includes(POLL_HOST))).toBe(false);
+  });
+
+  it("falls through to keyless Pollinations when the keyed step fails", async () => {
+    process.env.POLLINATIONS_API_KEY = "sk_test";
+    vi.stubGlobal("fetch", vi.fn(async (url: unknown) => {
+      const u = String(url);
+      if (u.includes(CF_HOST)) return cf429();
+      if (u.includes("gen.pollinations.ai")) return new Response(JSON.stringify({ error: { message: "no balance" } }), { status: 402 });
+      return pollinationsOk();
+    }));
+    const res = await request(app()).post("/v1/images/generations").send({ prompt: "red circle" });
+    delete process.env.POLLINATIONS_API_KEY;
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].b64_json.length).toBeGreaterThan(1000);
+  });
 });

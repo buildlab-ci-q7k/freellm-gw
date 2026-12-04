@@ -6,7 +6,8 @@ import { parseApiKeys } from "../../providers/base.js";
  *
  * Primary: Cloudflare Workers AI FLUX.1 schnell (free tier, 10k neurons/day
  * shared with everything else on the account).
- * Fallback: Pollinations.ai (free, no key, no account) so the route keeps
+ * Fallback 1: Pollinations keyed (free account key, POLLINATIONS_API_KEY).
+ * Fallback 2: Pollinations.ai (free, no key, no account) so the route keeps
  * working when the Cloudflare daily quota is burnt. Same response shape
  * either way, so clients (Mika, Automation Hub) never change.
  *
@@ -41,6 +42,21 @@ async function cfGenerate(prompt: string, accountId: string, key: string): Promi
   const b64 = j?.result?.image;
   if (!r.ok || !b64) {
     throw new Error(`HTTP ${r.status}: ${String(j?.errors?.[0]?.message ?? "no detail").slice(0, 200)}`);
+  }
+  return b64;
+}
+
+async function pollinationsKeyedGenerate(prompt: string, size: string, key: string): Promise<string> {
+  const r = await fetch("https://gen.pollinations.ai/v1/images/generations", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: process.env.POLLINATIONS_IMAGE_MODEL ?? "black-forest-labs/flux.1-schnell", prompt, size }),
+    signal: AbortSignal.timeout(90000),
+  });
+  const j = (await r.json().catch(() => ({}))) as { data?: { b64_json?: string }[]; error?: { message?: string } };
+  const b64 = j?.data?.[0]?.b64_json;
+  if (!r.ok || !b64) {
+    throw new Error(`HTTP ${r.status}: ${String(j?.error?.message ?? "no detail").slice(0, 150)}`);
   }
   return b64;
 }
@@ -91,6 +107,16 @@ imagesRouter.post("/generations", async (req, res) => {
     }
   }
 
+  let pkErr = "";
+  const pkey = parseApiKeys(process.env.POLLINATIONS_API_KEY)[0];
+  if (!b64 && pkey) {
+    try {
+      b64 = await pollinationsKeyedGenerate(prompt, `${width}x${height}`, pkey);
+    } catch (e) {
+      pkErr = e instanceof Error ? e.message : String(e);
+    }
+  }
+
   if (!b64) {
     try {
       b64 = await pollinationsGenerate(prompt, width, height);
@@ -98,7 +124,7 @@ imagesRouter.post("/generations", async (req, res) => {
       const pErr = e instanceof Error ? e.message : String(e);
       const status = cfErr === "not configured" && !b64 ? 502 : 502;
       res.status(status).json({
-        error: { message: `Image providers failed. cloudflare: ${cfErr || "no attempt"}; pollinations: ${pErr.slice(0, 150)}`, type: "upstream_error" },
+        error: { message: `Image providers failed. cloudflare: ${cfErr || "no attempt"}; pollinations-keyed: ${pkErr || "not configured"}; pollinations: ${pErr.slice(0, 150)}`, type: "upstream_error" },
       });
       return;
     }
