@@ -2,58 +2,110 @@ import { type IRouter, Router } from "express";
 import { parseApiKeys } from "../../providers/base.js";
 
 /**
- * OpenAI-style image generation backed by Cloudflare Workers AI FLUX.1 schnell
- * (free tier). Auth is the gateway's normal /v1 auth. A small in-memory daily
- * cap keeps usage inside the free allowance shared with chat.
+ * OpenAI-style image generation.
+ *
+ * Primary: Cloudflare Workers AI FLUX.1 schnell (free tier, 10k neurons/day
+ * shared with everything else on the account).
+ * Fallback: Pollinations.ai (free, no key, no account) so the route keeps
+ * working when the Cloudflare daily quota is burnt. Same response shape
+ * either way, so clients (Mika, Automation Hub) never change.
+ *
+ * Auth is the gateway's normal /v1 auth. The in-memory daily cap only guards
+ * the Cloudflare quota; Pollinations traffic does not count against it.
  */
 const imagesRouter: IRouter = Router();
 
-const MODEL = "@cf/black-forest-labs/flux-1-schnell";
+const CF_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const DAILY_CAP = Number(process.env.IMAGES_DAILY_CAP ?? 20);
 let day = "";
 let used = 0;
 
-imagesRouter.post("/generations", async (req, res) => {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID ?? "";
-  const key = parseApiKeys(process.env.CLOUDFLARE_API_KEY)[0];
-  if (!accountId || !key) {
-    res.status(503).json({ error: { message: "Image provider not configured", type: "server_error" } });
-    return;
+function parseSize(raw: unknown): { width: number; height: number } {
+  // OpenAI-style "WxH". Pollinations honors it; CF schnell ignores it.
+  const m = typeof raw === "string" ? /^(\d{2,4})x(\d{2,4})$/.exec(raw.trim()) : null;
+  if (!m) return { width: 1024, height: 1024 };
+  return {
+    width: Math.min(2048, Math.max(64, Number(m[1]))),
+    height: Math.min(2048, Math.max(64, Number(m[2]))),
+  };
+}
+
+async function cfGenerate(prompt: string, accountId: string, key: string): Promise<string> {
+  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${CF_MODEL}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt, steps: 6 }),
+    signal: AbortSignal.timeout(60000),
+  });
+  const j = (await r.json().catch(() => ({}))) as { result?: { image?: string }; errors?: { message?: string }[] };
+  const b64 = j?.result?.image;
+  if (!r.ok || !b64) {
+    throw new Error(`HTTP ${r.status}: ${String(j?.errors?.[0]?.message ?? "no detail").slice(0, 200)}`);
   }
+  return b64;
+}
+
+async function pollinationsGenerate(prompt: string, width: number, height: number): Promise<string> {
+  const seed = Math.floor(Math.random() * 1_000_000_000);
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=${width}&height=${height}&nologo=true&seed=${seed}`;
+  const r = await fetch(url, { signal: AbortSignal.timeout(90000) });
+  if (!r.ok) {
+    const detail = await r.text().catch(() => "");
+    const m = /"message":"([^"]{0,160})/.exec(detail);
+    throw new Error(`HTTP ${r.status}${m ? `: ${m[1]}` : ""}`);
+  }
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length < 1024) throw new Error(`returned ${buf.length} bytes (not an image)`);
+  return buf.toString("base64");
+}
+
+imagesRouter.post("/generations", async (req, res) => {
   const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
   if (!prompt || prompt.length > 2000) {
     res.status(400).json({ error: { message: "prompt is required (max 2000 chars)", type: "invalid_request_error" } });
     return;
   }
+  const { width, height } = parseSize(req.body?.size);
   const today = new Date().toISOString().slice(0, 10);
   if (today !== day) {
     day = today;
     used = 0;
   }
-  if (used >= DAILY_CAP) {
-    res.status(429).json({ error: { message: "Daily free image limit reached", type: "rate_limit_error" } });
-    return;
-  }
-  used += 1;
-  try {
-    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${MODEL}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, steps: 6 }),
-      signal: AbortSignal.timeout(60000),
-    });
-    const j = (await r.json().catch(() => ({}))) as { result?: { image?: string }; success?: boolean; errors?: { message?: string }[] };
-    const b64 = j?.result?.image;
-    if (!r.ok || !b64) {
+
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID ?? "";
+  const key = parseApiKeys(process.env.CLOUDFLARE_API_KEY)[0];
+
+  let b64: string | null = null;
+  let cfErr = "";
+  if (!accountId || !key) {
+    cfErr = "not configured";
+  } else if (used >= DAILY_CAP) {
+    cfErr = "daily image cap reached";
+  } else {
+    used += 1;
+    try {
+      b64 = await cfGenerate(prompt, accountId, key);
+    } catch (e) {
       used -= 1;
-      res.status(502).json({ error: { message: `Image provider failed (HTTP ${r.status}): ${String(j?.errors?.[0]?.message ?? "no detail").slice(0, 200)}`, type: "upstream_error" } });
+      cfErr = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  if (!b64) {
+    try {
+      b64 = await pollinationsGenerate(prompt, width, height);
+    } catch (e) {
+      const pErr = e instanceof Error ? e.message : String(e);
+      const status = cfErr === "not configured" && !b64 ? 502 : 502;
+      res.status(status).json({
+        error: { message: `Image providers failed. cloudflare: ${cfErr || "no attempt"}; pollinations: ${pErr.slice(0, 150)}`, type: "upstream_error" },
+      });
       return;
     }
-    res.json({ created: Math.floor(Date.now() / 1000), data: [{ b64_json: b64 }] });
-  } catch {
-    used -= 1;
-    res.status(504).json({ error: { message: "Image provider timeout", type: "upstream_error" } });
   }
+
+  res.json({ created: Math.floor(Date.now() / 1000), data: [{ b64_json: b64 }] });
 });
 
 export default imagesRouter;
+export { parseSize };
