@@ -134,3 +134,68 @@ describe("POST /v1/images/generations fallback", () => {
     expect(res.body.data[0].b64_json.length).toBeGreaterThan(1000);
   });
 });
+
+describe("POST /v1/images/edits", () => {
+  const IMG = Buffer.alloc(1024, 7).toString("base64");
+  function editOk(model?: string) {
+    return new Response(JSON.stringify({ created: 1, data: [{ b64_json: "ZWRpdGVk", media_type: "image/jpeg" }] }), { status: 200 });
+  }
+  beforeEach(() => { process.env.POLLINATIONS_API_KEY = "pk-test"; });
+  afterEach(() => { vi.unstubAllGlobals(); delete process.env.POLLINATIONS_API_KEY; delete process.env.POLLINATIONS_EDIT_MODEL; });
+
+  it("rejects missing prompt or image with 400", async () => {
+    const a = app();
+    expect((await request(a).post("/v1/images/edits").send({ image: IMG })).status).toBe(400);
+    expect((await request(a).post("/v1/images/edits").send({ prompt: "make it blue" })).status).toBe(400);
+  });
+  it("rejects a non-free or unknown model with 400", async () => {
+    const res = await request(app()).post("/v1/images/edits").send({ prompt: "x", image: IMG, model: "openai/gpt-image-2" });
+    expect(res.status).toBe(400);
+  });
+  it("rejects an invalid image with 400", async () => {
+    const res = await request(app()).post("/v1/images/edits").send({ prompt: "x", image: "not-base64!!" });
+    expect(res.status).toBe(400);
+  });
+  it("503s when POLLINATIONS_API_KEY is unset", async () => {
+    delete process.env.POLLINATIONS_API_KEY;
+    const res = await request(app()).post("/v1/images/edits").send({ prompt: "x", image: IMG });
+    expect(res.status).toBe(503);
+  });
+  it("edits via the keyed Pollinations edits endpoint", async () => {
+    const calls: { url: string; body: unknown }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: { body?: unknown }) => { calls.push({ url: String(url), body: init?.body }); return editOk(); }));
+    const res = await request(app()).post("/v1/images/edits").send({ prompt: "make the sky purple", image: IMG });
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].b64_json).toBe("ZWRpdGVk");
+    expect(calls[0].url).toBe("https://gen.pollinations.ai/v1/images/edits");
+    expect(calls[0].body).toBeInstanceOf(FormData);
+    const form = calls[0].body as FormData;
+    expect(form.get("model")).toBe("black-forest-labs/flux.2-klein-4b");
+    expect(form.get("prompt")).toBe("make the sky purple");
+  });
+  it("honors an allowlisted model override", async () => {
+    const models: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_u: unknown, init?: { body?: unknown }) => { models.push((init?.body as FormData).get("model")); return editOk(); }));
+    const res = await request(app()).post("/v1/images/edits").send({ prompt: "x", image: IMG, model: "microsoft/mai-image-2.7" });
+    expect(res.status).toBe(200);
+    expect(models[0]).toBe("microsoft/mai-image-2.7");
+  });
+  it("falls back to mai-image-2.7-flash when the primary edit model fails", async () => {
+    const models: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_u: unknown, init?: { body?: unknown }) => {
+      const m = String((init?.body as FormData).get("model"));
+      models.push(m);
+      if (m.includes("klein")) return new Response(JSON.stringify({ error: { message: "upstream boom" } }), { status: 500 });
+      return editOk();
+    }));
+    const res = await request(app()).post("/v1/images/edits").send({ prompt: "x", image: IMG });
+    expect(res.status).toBe(200);
+    expect(models).toEqual(["black-forest-labs/flux.2-klein-4b", "microsoft/mai-image-2.7-flash"]);
+  });
+  it("502s when every edit model fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: { message: "down" } }), { status: 502 })));
+    const res = await request(app()).post("/v1/images/edits").send({ prompt: "x", image: IMG });
+    expect(res.status).toBe(502);
+    expect(res.body.error.message).toContain("Image edit failed");
+  });
+});

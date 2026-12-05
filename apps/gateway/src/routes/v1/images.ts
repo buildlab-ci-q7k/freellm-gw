@@ -75,6 +75,94 @@ async function pollinationsGenerate(prompt: string, width: number, height: numbe
   return buf.toString("base64");
 }
 
+/** Free (paid_only:false) Pollinations models that accept image input on /v1/images/edits. */
+const FREE_EDIT_MODELS = new Set([
+  "black-forest-labs/flux.2-klein-4b",
+  "black-forest-labs/flux.2-flex",
+  "black-forest-labs/flux.1-kontext-pro",
+  "microsoft/mai-image-2.7",
+  "microsoft/mai-image-2.7-flash",
+  "microsoft/mai-image-2.6",
+  "microsoft/mai-image-2.6-flash",
+]);
+const DEFAULT_EDIT_MODEL = "black-forest-labs/flux.2-klein-4b";
+const EDIT_FALLBACK_MODEL = "microsoft/mai-image-2.7-flash";
+
+function parseEditImage(raw: unknown): { buf: Buffer; mime: string; ext: string } | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const m = /^data:(image\/(?:png|jpeg|jpg|webp));base64,(.+)$/s.exec(raw.trim());
+  const mime = (m ? m[1] : "image/jpeg").replace("jpg", "jpeg");
+  const b64 = (m ? m[2] : raw.trim()).replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return null;
+  const buf = Buffer.from(b64, "base64");
+  if (buf.length < 256 || buf.length > 10 * 1024 * 1024) return null;
+  const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+  return { buf, mime, ext };
+}
+
+async function pollinationsEdit(prompt: string, img: { buf: Buffer; mime: string; ext: string }, model: string, key: string): Promise<string> {
+  const form = new FormData();
+  form.append("model", model);
+  form.append("prompt", prompt);
+  form.append("image", new Blob([new Uint8Array(img.buf)], { type: img.mime }), `input.${img.ext}`);
+  const r = await fetch("https://gen.pollinations.ai/v1/images/edits", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}` },
+    body: form,
+    signal: AbortSignal.timeout(120000),
+  });
+  const j = (await r.json().catch(() => ({}))) as { data?: { b64_json?: string }[]; error?: { message?: string } };
+  const b64 = j?.data?.[0]?.b64_json;
+  if (!r.ok || !b64) {
+    throw new Error(`HTTP ${r.status}: ${String(j?.error?.message ?? "no detail").slice(0, 150)}`);
+  }
+  return b64;
+}
+
+imagesRouter.post("/edits", async (req, res) => {
+  const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+  if (!prompt || prompt.length > 2000) {
+    res.status(400).json({ error: { message: "prompt is required (max 2000 chars)", type: "invalid_request_error" } });
+    return;
+  }
+  const img = parseEditImage(req.body?.image);
+  if (!img) {
+    res.status(400).json({ error: { message: "image is required: base64 or data URI (png/jpeg/webp), 256B to 10MB decoded", type: "invalid_request_error" } });
+    return;
+  }
+  const requested = typeof req.body?.model === "string" ? req.body.model.trim() : "";
+  if (requested && !FREE_EDIT_MODELS.has(requested)) {
+    res.status(400).json({ error: { message: `model must be one of the free edit models: ${[...FREE_EDIT_MODELS].join(", ")}`, type: "invalid_request_error" } });
+    return;
+  }
+  const pkey = parseApiKeys(process.env.POLLINATIONS_API_KEY)[0];
+  if (!pkey) {
+    res.status(503).json({ error: { message: "image editing needs the keyed Pollinations account (POLLINATIONS_API_KEY not set)", type: "upstream_error" } });
+    return;
+  }
+  const primary = requested || process.env.POLLINATIONS_EDIT_MODEL || DEFAULT_EDIT_MODEL;
+  let b64: string | null = null;
+  let err1 = "";
+  try {
+    b64 = await pollinationsEdit(prompt, img, primary, pkey);
+  } catch (e) {
+    err1 = e instanceof Error ? e.message : String(e);
+  }
+  let err2 = "";
+  if (!b64 && primary !== EDIT_FALLBACK_MODEL) {
+    try {
+      b64 = await pollinationsEdit(prompt, img, EDIT_FALLBACK_MODEL, pkey);
+    } catch (e) {
+      err2 = e instanceof Error ? e.message : String(e);
+    }
+  }
+  if (!b64) {
+    res.status(502).json({ error: { message: `Image edit failed. ${primary}: ${err1 || "no attempt"}; ${EDIT_FALLBACK_MODEL}: ${err2 || "not tried"}`.slice(0, 300), type: "upstream_error" } });
+    return;
+  }
+  res.json({ created: Math.floor(Date.now() / 1000), data: [{ b64_json: b64 }] });
+});
+
 imagesRouter.post("/generations", async (req, res) => {
   const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
   if (!prompt || prompt.length > 2000) {
