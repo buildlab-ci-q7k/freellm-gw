@@ -1,4 +1,5 @@
 import { type IRouter, Router } from "express";
+import audioRouter from "./audio.js";
 import chatRouter from "./chat.js";
 import imagesRouter from "./images.js";
 import modelsRouter from "./models.js";
@@ -7,6 +8,7 @@ import tokensRouter from "./tokens.js";
 
 const v1Router: IRouter = Router();
 
+v1Router.use("/audio", audioRouter);
 v1Router.use("/chat", chatRouter);
 v1Router.use("/images", imagesRouter);
 v1Router.use("/models", modelsRouter);
