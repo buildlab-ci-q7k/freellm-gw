@@ -64,6 +64,10 @@ app.use(
     },
   }),
 );
+// Image edit bodies carry a base64 photo (10MB decoded ≈ 13.4MB base64).
+// Give the images routes their own larger parser BEFORE the global 1mb one;
+// express.json skips bodies that are already parsed.
+app.use("/v1/images", express.json({ limit: "20mb" }));
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 

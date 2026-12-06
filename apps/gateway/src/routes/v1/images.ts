@@ -100,8 +100,9 @@ function parseEditImage(raw: unknown): { buf: Buffer; mime: string; ext: string 
   return { buf, mime, ext };
 }
 
-async function pollinationsEdit(prompt: string, img: { buf: Buffer; mime: string; ext: string }, model: string, key: string): Promise<string> {
+async function pollinationsEdit(prompt: string, img: { buf: Buffer; mime: string; ext: string }, model: string, key: string, size?: string): Promise<string> {
   const form = new FormData();
+  if (size) form.append("size", size);
   form.append("model", model);
   form.append("prompt", prompt);
   form.append("image", new Blob([new Uint8Array(img.buf)], { type: img.mime }), `input.${img.ext}`);
@@ -126,6 +127,9 @@ imagesRouter.post("/edits", async (req, res) => {
     return;
   }
   const img = parseEditImage(req.body?.image);
+  // Optional WxH output size. Without it Pollinations shrinks output to ~1024px. Upstream max 2,359,296 pixels.
+  const sm = typeof req.body?.size === "string" ? /^(\d{2,4})x(\d{2,4})$/.exec(req.body.size.trim()) : null;
+  const editSize = sm && Number(sm[1]) * Number(sm[2]) <= 2359296 ? `${sm[1]}x${sm[2]}` : undefined;
   if (!img) {
     res.status(400).json({ error: { message: "image is required: base64 or data URI (png/jpeg/webp), 256B to 10MB decoded", type: "invalid_request_error" } });
     return;
@@ -144,14 +148,14 @@ imagesRouter.post("/edits", async (req, res) => {
   let b64: string | null = null;
   let err1 = "";
   try {
-    b64 = await pollinationsEdit(prompt, img, primary, pkey);
+    b64 = await pollinationsEdit(prompt, img, primary, pkey, editSize);
   } catch (e) {
     err1 = e instanceof Error ? e.message : String(e);
   }
   let err2 = "";
   if (!b64 && primary !== EDIT_FALLBACK_MODEL) {
     try {
-      b64 = await pollinationsEdit(prompt, img, EDIT_FALLBACK_MODEL, pkey);
+      b64 = await pollinationsEdit(prompt, img, EDIT_FALLBACK_MODEL, pkey, editSize);
     } catch (e) {
       err2 = e instanceof Error ? e.message : String(e);
     }

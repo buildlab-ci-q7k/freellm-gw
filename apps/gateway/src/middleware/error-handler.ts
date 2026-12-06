@@ -35,6 +35,14 @@ async function safeUpstreamMessage(
 async function normalizeError(err: unknown): Promise<FreeLLMError> {
   if (isFreeLLMError(err)) return err;
 
+  // body-parser payload rejections carry a stable type string.
+  if ((err as { type?: string })?.type === "entity.too.large") {
+    return freellmError({
+      code: "request_too_large",
+      message: "Request body too large. For image edits, downscale the photo first (long edge ~1536px, JPEG).",
+    });
+  }
+
   if (err instanceof StrictModeError) {
     return freellmError({
       code: "strict_mode_meta_model_forbidden",

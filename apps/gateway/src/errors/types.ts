@@ -29,6 +29,7 @@ export type ErrorCode =
   | "strict_mode_meta_model_forbidden"
   | "model_not_supported"
   | "no_providers_configured"
+  | "request_too_large" //         413
   // 401 authentication_error
   | "missing_api_key"
   | "invalid_api_key"

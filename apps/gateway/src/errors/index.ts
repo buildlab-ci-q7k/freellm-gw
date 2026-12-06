@@ -29,6 +29,7 @@ const CODE_TO_STATUS: Record<ErrorCode, number> = {
   strict_mode_meta_model_forbidden: 400,
   model_not_supported: 400,
   no_providers_configured: 400,
+  request_too_large: 413,
   // 401
   missing_api_key: 401,
   invalid_api_key: 401,
@@ -58,6 +59,7 @@ const CODE_TO_TYPE: Record<ErrorCode, ErrorType> = {
   strict_mode_meta_model_forbidden: "invalid_request_error",
   model_not_supported: "invalid_request_error",
   no_providers_configured: "invalid_request_error",
+  request_too_large: "invalid_request_error",
   // 401 → authentication_error
   missing_api_key: "authentication_error",
   invalid_api_key: "authentication_error",
